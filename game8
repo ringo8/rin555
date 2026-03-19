@@ -11,20 +11,46 @@
     font-family: sans-serif;
     background: linear-gradient(#87CEFA, #ffb6c1);
   }
-  canvas {
-    display: block;
-  }
+  canvas { display: block; }
   #ui {
     position: absolute;
     top: 10px;
     left: 10px;
     color: white;
-    font-size: 20px;
+    font-size: 18px;
+  }
+  #gameOver {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 32px;
+    text-align: center;
+    display: none;
+  }
+  button {
+    margin-top: 10px;
+    padding: 10px 20px;
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    background: #ff69b4;
+    color: white;
   }
 </style>
 </head>
 <body>
-<div id="ui">スコア: <span id="score">0</span></div>
+<div id="ui">
+  スコア: <span id="score">0</span><br>
+  HP: <span id="hp">5</span>
+</div>
+
+<div id="gameOver">
+  ゲームオーバー<br>
+  <button onclick="restart()">もう一回</button>
+</div>
+
 <canvas id="game"></canvas>
 
 <script>
@@ -33,12 +59,22 @@ const ctx = canvas.getContext("2d");
 canvas.width = window.innerWidth;
 canvas.height = window.innerHeight;
 
-let player = { x: canvas.width/2, y: canvas.height-80, size: 20 };
-let bullets = [];
-let enemies = [];
-let score = 0;
+let player, bullets, enemies, score, hp, running;
+
+function init(){
+  player = { x: canvas.width/2, y: canvas.height-80, size: 20 };
+  bullets = [];
+  enemies = [];
+  score = 0;
+  hp = 5;
+  running = true;
+  document.getElementById("score").textContent = score;
+  document.getElementById("hp").textContent = hp;
+  document.getElementById("gameOver").style.display = "none";
+}
 
 function spawnEnemy(){
+  if(!running) return;
   enemies.push({
     x: Math.random()*canvas.width,
     y: -20,
@@ -50,6 +86,8 @@ function spawnEnemy(){
 setInterval(spawnEnemy, 1000);
 
 function update(){
+  if(!running) return;
+
   ctx.clearRect(0,0,canvas.width,canvas.height);
 
   // player
@@ -70,11 +108,12 @@ function update(){
   ctx.fillStyle = "red";
   enemies.forEach((e, ei)=>{
     e.y += e.speed;
+
     ctx.beginPath();
     ctx.arc(e.x, e.y, e.size, 0, Math.PI*2);
     ctx.fill();
 
-    // collision
+    // bullet collision
     bullets.forEach((b, bi)=>{
       let dx = e.x - b.x;
       let dy = e.y - b.y;
@@ -86,30 +125,61 @@ function update(){
       }
     });
 
-    if(e.y > canvas.height) enemies.splice(ei,1);
+    // player collision
+    let dx = e.x - player.x;
+    let dy = e.y - player.y;
+    if(Math.sqrt(dx*dx+dy*dy) < e.size + player.size){
+      enemies.splice(ei,1);
+      hp--;
+      document.getElementById("hp").textContent = hp;
+      if(hp <= 0){
+        gameOver();
+      }
+    }
+
+    // missed enemy
+    if(e.y > canvas.height){
+      enemies.splice(ei,1);
+      hp--;
+      document.getElementById("hp").textContent = hp;
+      if(hp <= 0){
+        gameOver();
+      }
+    }
   });
 
   requestAnimationFrame(update);
 }
 
-update();
+function gameOver(){
+  running = false;
+  document.getElementById("gameOver").style.display = "block";
+}
+
+function restart(){
+  init();
+  update();
+}
 
 // タッチ操作
 canvas.addEventListener("touchmove", e=>{
   player.x = e.touches[0].clientX;
 });
 
-canvas.addEventListener("touchstart", e=>{
+canvas.addEventListener("touchstart", ()=>{
   bullets.push({ x: player.x, y: player.y });
 });
 
-// PCでも動くように
+// PC対応
 canvas.addEventListener("mousemove", e=>{
   player.x = e.clientX;
 });
 canvas.addEventListener("click", ()=>{
   bullets.push({ x: player.x, y: player.y });
 });
+
+init();
+update();
 </script>
 </body>
 </html>
